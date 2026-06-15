@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WEEKLY SCHEDULER</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0a0a0b;
+    --surface: #111113;
+    --surface2: #18181c;
+    --border: #222228;
+    --amber: #f5a623;
+    --amber-dim: #a06b10;
+    --amber-glow: rgba(245,166,35,0.08);
+    --red: #e05252;
+    --green: #4caf7d;
+    --text: #e8e8ea;
+    --text-dim: #6b6b75;
+    --text-mid: #9999a8;
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; overflow-x: hidden; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--surface); position: sticky; top: 0; z-index: 100;
+  }
+  .topbar-title { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.18em; color: var(--amber); text-transform: uppercase; }
+  .topbar-clock { font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: 0.05em; }
+  .topbar-date { font-size: 11px; color: var(--text-dim); font-family: var(--mono); text-align: right; }
+
+  .main { display: grid; grid-template-columns: 300px 1fr; height: calc(100vh - 57px); }
+
+  /* WEEKLY */
+  .weekly-panel { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+  .weekly-header { padding: 14px 16px 10px; border-bottom: 1px solid var(--border); font-size: 10px; font-family: var(--mono); letter-spacing: 0.15em; color: var(--text-dim); text-transform: uppercase; }
+
+  .day-card { border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; padding: 12px 16px; }
+  .day-card:hover { background: var(--surface2); }
+  .day-card.active { background: var(--amber-glow); border-left: 3px solid var(--amber); padding-left: 13px; }
+  .day-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .day-label { display: flex; align-items: baseline; gap: 7px; }
+  .day-num { font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--text); line-height: 1; }
+  .day-card.active .day-num { color: var(--amber); }
+  .day-weekday { font-size: 10px; color: var(--text-dim); font-family: var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+  .day-progress-wrap { display: flex; align-items: center; gap: 7px; }
+  .day-progress-bar { width: 55px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .day-progress-fill { height: 100%; background: var(--amber); border-radius: 2px; transition: width 0.3s; }
+  .day-progress-pct { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+  .day-motto { font-size: 11px; color: var(--amber-dim); font-style: italic; margin-bottom: 7px; line-height: 1.4; }
+  .day-tasks-preview { display: flex; flex-direction: column; gap: 3px; }
+  .day-task-chip { font-size: 11px; color: var(--text-mid); display: flex; align-items: center; gap: 5px; }
+  .day-task-chip.done { color: var(--text-dim); text-decoration: line-through; }
+  .chip-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+  .chip-dot.amber { background: var(--amber); }
+  .chip-dot.green { background: var(--green); }
+  .chip-dot.red { background: var(--red); }
+
+  /* DAILY */
+  .daily-panel { overflow-y: auto; background: var(--bg); display: flex; flex-direction: column; }
+  .daily-header { padding: 16px 22px 12px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 50; }
+  .daily-title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+  .daily-date-big { font-family: var(--mono); font-size: 26px; font-weight: 700; color: var(--amber); line-height: 1; }
+  .daily-weekday-big { font-family: var(--mono); font-size: 12px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+  .daily-motto-big { font-size: 12px; color: var(--amber-dim); font-style: italic; margin-bottom: 9px; }
+  .daily-progress-row { display: flex; align-items: center; gap: 10px; }
+  .daily-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .daily-bar-fill { height: 100%; background: linear-gradient(90deg, var(--amber-dim), var(--amber)); border-radius: 2px; transition: width 0.4s; }
+  .daily-pct-label { font-family: var(--mono); font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+
+  /* TIMELINE */
+  .timeline { padding: 12px 20px 40px; display: flex; flex-direction: column; }
+  .section-divider { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--text-dim); text-transform: uppercase; padding: 10px 0 4px 14px; border-bottom: 1px solid var(--border); background: var(--surface2); margin-top: 4px; }
+
+  .time-block { display: grid; grid-template-columns: 65px 1fr; position: relative; }
+  .time-col { display: flex; flex-direction: column; align-items: flex-end; padding-right: 14px; padding-top: 13px; position: relative; }
+  .time-col::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: var(--border); }
+  .time-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); white-space: nowrap; }
+  .time-dot { position: absolute; right: -4px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--border); border: 1px solid var(--bg); z-index: 2; transition: background 0.2s; }
+  .time-block.current .time-dot { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .now-line { background: rgba(245,166,35,0.07); border-left: 2px solid var(--amber); }
+
+  .block-content { padding: 9px 0 9px 14px; border-bottom: 1px solid var(--border); min-height: 48px; }
+  .block-theme { font-size: 9px; font-family: var(--mono); letter-spacing: 0.12em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 5px; }
+  .block-tasks { display: flex; flex-direction: column; gap: 5px; }
+
+  .task-item { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
+  .task-check { width: 15px; height: 15px; border: 1.5px solid var(--border); border-radius: 3px; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; background: transparent; cursor: pointer; }
+  .task-check.checked { background: var(--amber); border-color: var(--amber); }
+  .task-check.checked::after { content: '✓'; font-size: 9px; color: #000; font-weight: 700; }
+  .task-text { font-size: 13px; color: var(--text); line-height: 1.4; transition: color 0.15s; flex: 1; }
+  .task-item.done .task-text { color: var(--text-dim); text-decoration: line-through; }
+  .task-priority { font-family: var(--mono); font-size: 9px; padding: 1px 5px; border-radius: 2px; flex-shrink: 0; margin-top: 2px; font-weight: 600; letter-spacing: 0.05em; }
+  .pri-high { background: rgba(224,82,82,0.15); color: var(--red); }
+  .pri-mid  { background: rgba(245,166,35,0.15); color: var(--amber); }
+  .pri-low  { background: rgba(76,175,125,0.15); color: var(--green); }
+  .free-slot { font-size: 12px; color: var(--text-dim); padding: 2px 0; }
+
+  /* ALERT */
+  .alert-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 999; align-items: center; justify-content: center; }
+  .alert-overlay.show { display: flex; }
+  .alert-box { background: var(--surface2); border: 1px solid var(--amber); border-radius: 8px; padding: 26px 28px; max-width: 360px; width: 90%; box-shadow: 0 0 40px rgba(245,166,35,0.2); text-align: center; }
+  .alert-icon { font-size: 30px; margin-bottom: 10px; }
+  .alert-time { font-family: var(--mono); font-size: 12px; color: var(--amber); letter-spacing: 0.1em; margin-bottom: 7px; }
+  .alert-msg { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+  .alert-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 18px; }
+  .alert-confirm { background: var(--amber); color: #000; border: none; padding: 10px 26px; border-radius: 4px; font-family: var(--font); font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 0.05em; }
+  .alert-confirm:hover { opacity: 0.85; }
+  .alert-pulse { font-family: var(--mono); font-size: 10px; color: var(--red); margin-top: 8px; animation: blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 768px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+    .weekly-panel { height: 220px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">⬡ EXECUTOR // 6월 3주차</div>
+  <div class="topbar-clock" id="clock">--:--:--</div>
+  <div class="topbar-date" id="topdate">---</div>
+</div>
+
+<div class="alert-overlay" id="alertOverlay">
+  <div class="alert-box">
+    <div class="alert-icon">⏰</div>
+    <div class="alert-time" id="alertTime"></div>
+    <div class="alert-msg" id="alertMsg"></div>
+    <div class="alert-sub">30분 후 시작됩니다. 준비하세요.</div>
+    <button class="alert-confirm" onclick="dismissAlert()">확인 — 알림 끄기</button>
+    <div class="alert-pulse">● 소리 반복 중...</div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="weekly-panel">
+    <div class="weekly-header">▸ WEEKLY OVERVIEW  6.15 — 6.21</div>
+    <div id="weeklyList"></div>
+  </div>
+  <div class="daily-panel">
+    <div class="daily-header">
+      <div class="daily-title">
+        <div class="daily-date-big" id="dailyDateBig"></div>
+        <div class="daily-weekday-big" id="dailyWeekdayBig"></div>
+      </div>
+      <div class="daily-motto-big" id="dailyMottoBig"></div>
+      <div class="daily-progress-row">
+        <div class="daily-bar-wrap"><div class="daily-bar-fill" id="dailyBarFill" style="width:0%"></div></div>
+        <div class="daily-pct-label" id="dailyPctLabel">0% 완료</div>
+      </div>
+    </div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+</div>
+
+<script>
+// ===== 공통 할 일 (매일) =====
+// 09:30 정리정돈, 10:00 엄마 자서전, 13:00 기타연습1, 20:00 기타연습2
+
+function commonTasks(prefix) {
+  return [
+    { id: prefix+'_c0', text: '햄스트링 온찜질 (20분)', priority: 'high', block: '09:00' },
+    { id: prefix+'_c1', text: '정리정돈 (버리기 → 종류별 분류 → 자리 정하기)', priority: 'mid', block: '09:30' },
+    { id: prefix+'_c2', text: '엄마 자서전 내용 작업', priority: 'high', block: '10:00' },
+    { id: prefix+'_c3', text: '기타 연습 1회차', priority: 'mid', block: '13:00' },
+    { id: prefix+'_c4', text: '기타 연습 2회차', priority: 'mid', block: '20:00' },
+  ];
+}
+
+const WEEK = [
+  {
+    date: 15, weekday: '월', month: 6,
+    motto: '시작이 전부다. 오늘 움직이면 내일이 달라진다.',
+    tasks: [
+      ...commonTasks('d1'),
+      { id:'d1_1', text:'통신사 이동 정보 조사 + 예약', priority:'high', block:'11:00' },
+      { id:'d1_2', text:'프리랜서 등록 서류 확인', priority:'mid', block:'15:00' },
+      { id:'d1_3', text:'종이마법사 채널 소재 찾기 (영상 아이디어 리스트업)', priority:'mid', block:'16:00' },
+    ]
+  },
+  {
+    date: 16, weekday: '화', month: 6,
+    motto: '한 걸음씩. 행정 처리도 전략이다.',
+    tasks: [
+      ...commonTasks('d2'),
+      { id:'d2_1', text:'통신사 이동 처리', priority:'high', block:'11:00' },
+      { id:'d2_2', text:'애플 자료 정리', priority:'mid', block:'15:00' },
+      { id:'d2_3', text:'프리랜서 등록 제출', priority:'high', block:'16:00' },
+    ]
+  },
+  {
+    date: 17, weekday: '수', month: 6,
+    motto: '외출은 짧게, 에너지는 집중해서.',
+    tasks: [
+      ...commonTasks('d3'),
+      { id:'d3_1', text:'서울 점심 약속 이동 준비', priority:'high', block:'11:00' },
+      { id:'d3_2', text:'서울 점심 약속 (외출)', priority:'high', block:'12:00' },
+      { id:'d3_3', text:'부크크 출판 절차 확인', priority:'mid', block:'15:00' },
+    ]
+  },
+  {
+    date: 18, weekday: '목', month: 6,
+    motto: '깊이 파야 보석이 나온다. 집중의 날.',
+    tasks: [
+      ...commonTasks('d4'),
+      { id:'d4_1', text:'부크크 자서전 레이아웃 작업', priority:'high', block:'11:00' },
+      { id:'d4_2', text:'애플 자료 정리 마무리', priority:'mid', block:'15:00' },
+      { id:'d4_3', text:'유튜브 소재 기획안 작성', priority:'mid', block:'16:00' },
+    ]
+  },
+  {
+    date: 19, weekday: '금', month: 6,
+    motto: '마무리가 시작을 완성한다.',
+    tasks: [
+      ...commonTasks('d5'),
+      { id:'d5_1', text:'부크크 최종 원고 정리', priority:'high', block:'11:00' },
+      { id:'d5_2', text:'종이마법사 채널 소재 기획 및 촬영 준비', priority:'mid', block:'15:00' },
+      { id:'d5_3', text:'다음 주 스케줄 초안 작성', priority:'low', block:'16:00' },
+    ]
+  },
+  {
+    date: 20, weekday: '토', month: 6,
+    motto: '회복도 전략이다. 몸이 자산이다.',
+    tasks: [
+      ...commonTasks('d6'),
+      { id:'d6_1', text:'자서전 전체 검토 및 수정', priority:'mid', block:'11:00' },
+      { id:'d6_2', text:'부크크 업로드 최종 확인', priority:'mid', block:'15:00' },
+    ]
+  },
+  {
+    date: 21, weekday: '일', month: 6,
+    motto: '완전히 쉬는 것도 계획이다.',
+    tasks: [
+      ...commonTasks('d7'),
+      { id:'d7_1', text:'가족 시간', priority:'low', block:'11:00' },
+      { id:'d7_2', text:'한 주 회고 & 메모', priority:'low', block:'15:00' },
+    ]
+  },
+];
+
+// 타임블록 정의 (09:30 시작)
+const TIME_BLOCKS = [
+  { time:'09:00', theme:'MORNING RECOVERY' },
+  { time:'09:30', theme:'MORNING KICKOFF' },
+  { time:'10:00', theme:'DEEP WORK I' },
+  { time:'11:00', theme:'DEEP WORK II' },
+  { time:'12:00', theme:'MIDDAY' },
+  { time:'13:00', theme:'GUITAR I  ♩' },
+  { time:'14:00', theme:'AFTERNOON WORK' },
+  { time:'15:00', theme:'ADMIN BLOCK' },
+  { time:'16:00', theme:'PROJECT WORK' },
+  { time:'17:00', theme:'WRAP UP' },
+  { time:'18:00', theme:'RECOVERY' },
+  { time:'19:00', theme:'PERSONAL' },
+  { time:'20:00', theme:'GUITAR II  ♩' },
+  { time:'21:00', theme:'SHUTDOWN' },
+];
+
+const SECTIONS = {
+  '09:00': '▸ 오전 — MORNING',
+  '12:00': '▸ 낮 — MIDDAY',
+  '15:00': '▸ 오후 — AFTERNOON',
+  '18:00': '▸ 저녁 — EVENING',
+  '20:00': '▸ 야간 — NIGHT',
+};
+
+let selectedDay = 0;
+let checkedTasks = {};
+try { checkedTasks = JSON.parse(localStorage.getItem('sched_v2') || '{}'); } catch(e) {}
+let alertInterval = null;
+let audioCtx = null;
+let alertActive = false;
+let firedAlerts = new Set();
+
+function saveChecked() {
+  try { localStorage.setItem('sched_v2', JSON.stringify(checkedTasks)); } catch(e) {}
+}
+
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const wd = ['일','월','화','수','목','금','토'][now.getDay()];
+  document.getElementById('topdate').textContent = `${now.getMonth()+1}월 ${now.getDate()}일 (${wd})`;
+}
+
+function beep() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.8);
+  } catch(e) {}
+}
+
+function showAlert(taskText, blockTime) {
+  if (alertActive) return;
+  alertActive = true;
+  document.getElementById('alertTime').textContent = `⏱ ${blockTime} 시작 — 30분 전 알림`;
+  document.getElementById('alertMsg').textContent = taskText;
+  document.getElementById('alertOverlay').classList.add('show');
+  beep();
+  alertInterval = setInterval(beep, 10000);
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    new Notification('⏰ 30분 후 시작', { body: taskText });
+  }
+}
+
+function dismissAlert() {
+  alertActive = false;
+  document.getElementById('alertOverlay').classList.remove('show');
+  if (alertInterval) { clearInterval(alertInterval); alertInterval = null; }
+}
+
+function checkAlerts() {
+  const now = new Date();
+  const hh = now.getHours(), mm = now.getMinutes();
+  const todayIdx = WEEK.findIndex(d => d.date === now.getDate() && d.month === now.getMonth()+1);
+  if (todayIdx === -1) return;
+  WEEK[todayIdx].tasks.forEach(task => {
+    if (!task.block) return;
+    const [bh, bm] = task.block.split(':').map(Number);
+    let ah = bh, am = bm - 30;
+    if (am < 0) { am += 60; ah -= 1; }
+    const key = `${task.id}_${ah}_${am}`;
+    if (hh === ah && mm === am && !firedAlerts.has(key) && !checkedTasks[task.id]) {
+      firedAlerts.add(key);
+      showAlert(task.text, task.block);
+    }
+  });
+}
+
+function getProgress(dayData) {
+  const total = dayData.tasks.length;
+  if (!total) return 0;
+  return Math.round(dayData.tasks.filter(t => checkedTasks[t.id]).length / total * 100);
+}
+
+function renderWeekly() {
+  const list = document.getElementById('weeklyList');
+  list.innerHTML = '';
+  const priColor = { high:'red', mid:'amber', low:'green' };
+  WEEK.forEach((day, idx) => {
+    const pct = getProgress(day);
+    const div = document.createElement('div');
+    div.className = 'day-card' + (idx === selectedDay ? ' active' : '');
+    div.onclick = () => selectDay(idx);
+    const chips = day.tasks.filter(t => ['high'].includes(t.priority)).slice(0,3).map(t => {
+      const done = checkedTasks[t.id] ? ' done' : '';
+      return `<div class="day-task-chip${done}"><div class="chip-dot ${priColor[t.priority]||''}"></div>${t.text}</div>`;
+    }).join('');
+    div.innerHTML = `
+      <div class="day-card-head">
+        <div class="day-label">
+          <div class="day-num">${day.date}</div>
+          <div class="day-weekday">${day.weekday}요일</div>
+        </div>
+        <div class="day-progress-wrap">
+          <div class="day-progress-bar"><div class="day-progress-fill" style="width:${pct}%"></div></div>
+          <div class="day-progress-pct">${pct}%</div>
+        </div>
+      </div>
+      <div class="day-motto">${day.motto}</div>
+      <div class="day-tasks-preview">${chips}</div>`;
+    list.appendChild(div);
+  });
+}
+
+function renderDaily() {
+  const day = WEEK[selectedDay];
+  document.getElementById('dailyDateBig').textContent = `6월 ${day.date}일`;
+  document.getElementById('dailyWeekdayBig').textContent = `${day.weekday}요일`;
+  document.getElementById('dailyMottoBig').textContent = `"${day.motto}"`;
+  const pct = getProgress(day);
+  document.getElementById('dailyBarFill').style.width = pct + '%';
+  document.getElementById('dailyPctLabel').textContent = `${pct}% 완료`;
+
+  const now = new Date();
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = '';
+
+  TIME_BLOCKS.forEach(block => {
+    const [bh, bm] = block.time.split(':').map(Number);
+    if (SECTIONS[block.time]) {
+      const div = document.createElement('div');
+      div.className = 'section-divider';
+      div.textContent = SECTIONS[block.time];
+      tl.appendChild(div);
+    }
+    const nowH = now.getHours(), nowM = now.getMinutes();
+    const blockMin = bh * 60 + bm;
+    const nextBlock = TIME_BLOCKS[TIME_BLOCKS.indexOf(block)+1];
+    const nextMin = nextBlock ? (parseInt(nextBlock.time)*60 + parseInt(nextBlock.time.split(':')[1])) : blockMin + 60;
+    const nowMin = nowH * 60 + nowM;
+    const isCurrent = selectedDay === WEEK.findIndex(d => d.date === now.getDate() && d.month === now.getMonth()+1)
+      && nowMin >= blockMin && nowMin < nextMin;
+
+    const blockTasks = day.tasks.filter(t => t.block === block.time);
+    const row = document.createElement('div');
+    row.className = 'time-block' + (isCurrent ? ' current now-line' : '');
+
+    const tasksHTML = blockTasks.length
+      ? blockTasks.map(t => {
+          const done = checkedTasks[t.id] ? ' done' : '';
+          const priLabel = {high:'HIGH',mid:'MID',low:'LOW'}[t.priority];
+          const priClass = {high:'pri-high',mid:'pri-mid',low:'pri-low'}[t.priority];
+          return `<div class="task-item${done}" id="tr_${t.id}" onclick="toggleTask('${t.id}')">
+            <div class="task-check ${checkedTasks[t.id]?'checked':''}" id="chk_${t.id}"></div>
+            <div class="task-text">${t.text}</div>
+            <div class="task-priority ${priClass}">${priLabel}</div>
+          </div>`;
+        }).join('')
+      : `<div class="free-slot">— 자유 / 버퍼 타임</div>`;
+
+    row.innerHTML = `
+      <div class="time-col">
+        <div class="time-label">${block.time}</div>
+        <div class="time-dot"></div>
+      </div>
+      <div class="block-content">
+        <div class="block-theme">${block.theme}</div>
+        <div class="block-tasks">${tasksHTML}</div>
+      </div>`;
+    tl.appendChild(row);
+  });
+}
+
+function toggleTask(id) {
+  checkedTasks[id] = !checkedTasks[id];
+  saveChecked();
+  const chk = document.getElementById('chk_'+id);
+  const row = document.getElementById('tr_'+id);
+  if (chk) chk.className = 'task-check'+(checkedTasks[id]?' checked':'');
+  if (row) row.className = 'task-item'+(checkedTasks[id]?' done':'');
+  const pct = getProgress(WEEK[selectedDay]);
+  document.getElementById('dailyBarFill').style.width = pct+'%';
+  document.getElementById('dailyPctLabel').textContent = `${pct}% 완료`;
+  renderWeekly();
+}
+
+function selectDay(idx) { selectedDay = idx; renderWeekly(); renderDaily(); }
+
+function findTodayIndex() {
+  const now = new Date();
+  const idx = WEEK.findIndex(d => d.date === now.getDate() && d.month === now.getMonth()+1);
+  return idx >= 0 ? idx : 0;
+}
+
+if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+
+selectedDay = findTodayIndex();
+renderWeekly();
+renderDaily();
+updateClock();
+setInterval(updateClock, 1000);
+setInterval(checkAlerts, 60000);
+setTimeout(() => {
+  const nl = document.querySelector('.now-line');
+  if (nl) nl.scrollIntoView({ behavior:'smooth', block:'center' });
+}, 400);
+</script>
+</body>
+</html>
